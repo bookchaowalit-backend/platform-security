@@ -5,24 +5,21 @@
 ## Scope
 
 This repository owns the `security` capability: secret references, policy, audit, WAF controls, privacy.
-The current source implementation is recorded as `infra/platform` in the
-parent registry. This checkout includes an optional, locally implemented runtime pilot. Its legacy
-contract remains scaffolded pending activation evidence; no production activation
-is claimed.
+The Railway Security API serves workspace-scoped secret-reference metadata and
+append-only audit events from the Python package in this repository. Secret values
+stay with their providers. Gateway ingress and WAF rules have their own rollout.
 
 ## Boundary
 
 - Owner: `bookchaowalit-backend`
 - Repository: `platform-security`
-- Target remote: `https://github.com/bookchaowalit-backend/platform-security.git` (not created by the bootstrap)
+- Target remote: `https://github.com/bookchaowalit-backend/platform-security.git`
 - Contract: `book-platform.contract.v1`
-- Status: `scaffolded`
+- Status: `active`
 - Data owner: the platform boundary identified in `contract.json`
 
-The platform communicates through versioned API or event contracts. Consumers
-must not import another platform's database, migration, or private runtime
-module. `solo-empire` remains the control plane and compatibility adapter until
-parity and rollback evidence permit a cutover.
+Consumers use the versioned HTTP API with workspace-scoped tokens from Identity.
+The Security service owns its PostgreSQL schema and audit write permissions.
 
 ## Local verification
 
@@ -38,20 +35,18 @@ environment: `uv sync --frozen --all-extras`, then `ruff check .`, `mypy` and
 for the database tests). CI runs the same through the shared `ci-python`
 workflow with a coverage gate.
 
-The check validates repository shape and contract metadata only. It does not
-claim deployment, provider connectivity, data migration, or production
-readiness.
+The offline check validates the contract, implementation paths, and security fixtures.
+The deployed service exposes `/readyz` for dependency readiness.
 
 ## Migration gate
 
-Before activating a remote or changing a consumer, add sanitized fixtures for
+Before changing an ingress route or consumer, add sanitized fixtures for
 success, duplicate delivery, timeout and provider failure; prove tenant/privacy
 isolation; compare the old and new contract; and rehearse rollback on a
 disposable state store. Record the evidence in the parent platform registry.
 
-## Runtime pilot — implemented locally, staged only
+## Runtime
 
-Correlation: `SHARED-INFRA-2026-10-15`. The new Python 3.12+ / PostgreSQL 16+
-runtime owns workspace data through forced RLS and verified UUID workspace JWTs.
-See [API and operating guide](docs/runtime.md). Original contracts, schema pins
-and offline checks are retained. This code has not been pushed or deployed.
+The Python 3.12+ and PostgreSQL 16+ runtime isolates workspace data with forced
+RLS and verified workspace JWTs. The API and operating guide covers startup,
+readiness, roles, and recovery. [API and operating guide](docs/runtime.md)

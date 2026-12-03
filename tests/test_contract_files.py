@@ -16,6 +16,19 @@ def load(path: Path) -> dict:
 
 
 class ContractFileTests(unittest.TestCase):
+    def test_active_runtime_interfaces_have_unique_documented_ids(self) -> None:
+        contract = load(ROOT / "contract.json")
+        surface = (ROOT / contract["surface_doc"]).read_text(encoding="utf-8")
+        interfaces = contract["interfaces"]
+        ids = [interface["id"] for interface in interfaces]
+        self.assertTrue(interfaces)
+        self.assertEqual(len(set(ids)), len(ids))
+        for interface in interfaces:
+            with self.subTest(interface=interface["id"]):
+                self.assertIn(f'`{interface["id"]}`', surface)
+                self.assertIn(f'`{interface["name"]}`', surface)
+                self.assertEqual(interface["status"], "implemented")
+
     def test_every_schema_declares_a_draft_unique_id_and_contract_marker(self) -> None:
         ids = []
         for path in sorted(CONTRACTS.glob("*.schema.json")):
