@@ -1,4 +1,4 @@
-"""scripts/check.py: the scaffold contract and README shape gate."""
+"""scripts/check.py: the service contract and README gate."""
 
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ class CheckScriptTests(unittest.TestCase):
             shutil.copy(ROOT / name, self.tmp / name)
         (self.tmp / "scripts").mkdir()
         shutil.copy(ROOT / "scripts" / "check.sh", self.tmp / "scripts" / "check.sh")
+        shutil.copytree(ROOT / "src" / "platform_security", self.tmp / "src" / "platform_security")
         self.original_root = check.ROOT
         check.ROOT = self.tmp
         self.addCleanup(setattr, check, "ROOT", self.original_root)
@@ -46,11 +47,12 @@ class CheckScriptTests(unittest.TestCase):
             self.assertEqual(check.main(), 0)
         self.assertIn("OK: platform-security (security)", out.getvalue())
 
-    def test_status_must_stay_scaffolded(self) -> None:
+    def test_status_records_the_active_service(self) -> None:
         contract = self.contract()
-        contract["status"] = "active"
+        self.assertEqual(contract["status"], "active")
+        contract["status"] = "scaffolded"
         self.write_contract(contract)
-        self.assert_fails("must remain scaffolded")
+        self.assert_fails("status must be active")
 
     def test_missing_required_key_fails(self) -> None:
         contract = self.contract()
@@ -58,11 +60,30 @@ class CheckScriptTests(unittest.TestCase):
         self.write_contract(contract)
         self.assert_fails("missing keys: ['data_owner']")
 
-    def test_current_implementation_must_be_the_control_plane(self) -> None:
+    def test_retired_repository_cannot_own_the_implementation(self) -> None:
         contract = self.contract()
-        contract["current_implementation"]["repository"] = "platform-security"
+        contract["current_implementation"]["repository"] = "solo-empire"
         self.write_contract(contract)
-        self.assert_fails("current_implementation.repository must be solo-empire")
+        self.assert_fails("current_implementation.repository must be platform-security")
+
+    def test_current_implementation_paths_must_resolve_in_the_service(self) -> None:
+        contract = self.contract()
+        paths = contract["current_implementation"]["source_paths"]
+        for path in (
+            "src/platform_security/missing.py",
+            "README.md",
+            "src/platform_security/../../README.md",
+            str(self.tmp / "src/platform_security/app.py"),
+            "src/platform_security/\0.py",
+        ):
+            with self.subTest(path=path):
+                contract["current_implementation"]["source_paths"] = [*paths, path]
+                self.write_contract(contract)
+                self.assert_fails("must resolve to a file in src/platform_security")
+
+    def test_checkout_entrypoint_is_a_real_module(self) -> None:
+        self.assertEqual(self.contract()["current_implementation"]["source_path"], "src/platform_security/__main__.py")
+        self.assertEqual(check.main(), 0)
 
     def test_invalid_repository_slug_fails(self) -> None:
         contract = self.contract()

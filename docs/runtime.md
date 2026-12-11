@@ -1,17 +1,16 @@
-# Security runtime pilot
+# Security runtime
 
-Status: implemented and locally verified; deployment artifacts staged only.
-Correlation: `SHARED-INFRA-2026-10-15`. No production activation or provider
-acceptance is claimed. The legacy contract's scaffolded migration marker stays
-unchanged because its guard requires activation evidence.
+The Security API has run on Railway since 2026-11-02. The active contract covers
+workspace secret-reference metadata and audit events. Gateway assertion is in
+report mode in the published rollout registry. Authentication and authorization
+use the Security audience JWT and endpoint scope.
 
 ## Installation and lifecycle
 
 Python >=3.12, PostgreSQL >=16. Nothing is published to PyPI. Local editing
 uses `uv sync --frozen --all-extras`: `uv.lock` pins every dependency, with
 `platform-backend-core` taken from its reviewed Git commit (`[tool.uv.sources]`).
-`.railway/railway.ts` is a reference release asset; no Railway deployment has been
-executed here.
+`.railway/railway.ts` records the Railway service's Dockerfile and readiness probe.
 
 ### Container image
 
@@ -48,7 +47,8 @@ SHA (tag in a trailing comment). Upgrading the core means changing the commit in
 - Configure `JWT_ISSUER`, `JWT_AUDIENCE`, and exactly one `JWT_PUBLIC_KEY`
   (public PEM) or `JWT_JWKS_URL` (trusted HTTPS). Credentials never come from
   files or token-supplied URLs. Use the shared-core workspace RS256 profile.
-- `GET /healthz` and `/readyz` use shared redacted diagnostics. `/metrics`, `/openapi.json`,
+- `GET /healthz` (`security.http.health`) and `GET /readyz` (`security.http.ready`)
+  use shared redacted diagnostics. `/metrics`, `/openapi.json`,
   `/docs` and `/redoc` are removed from the public app (404); the API schema is `contracts/`.
 - `EdgeGuard` (`_edge.py`) is the outermost middleware: per client (Railway `X-Real-IP`,
   else the socket peer) 2 requests/s with a burst of 60, and after 10 answers of 401/403 the
@@ -80,11 +80,10 @@ is specified but was not executed. One upstream Starlette/httpx deprecation
 warning remains. Production load, backup restore, credential rotation, ingress
 policy and full provider acceptance belong to integration/release gates.
 
-Rollback stops this optional runtime and restores consumers to the previous
-adapter. Do not downgrade applied SQL or overwrite a live database. Restore
-only to a new isolated database and verify synthetic workspace reads before
-cutover. Coordinate retention and backup encryption with the owning operator;
-no scheduled deletion or backup credential access is implemented here.
+For rollback, restore the last compatible Security API revision and verify
+readiness and synthetic workspace reads. Preserve applied migrations. Restore
+data to a new isolated database and verify it before cutover. Coordinate
+retention and backup encryption with the owning operator.
 
 ## Reference metadata and audit API
 
@@ -105,13 +104,13 @@ Runtime cannot alter/disable triggers because it is not an owner. The owner
 still controls DDL; this is append-only application audit, not tamperproof
 storage against a database administrator.
 
-- `PUT /v1/secret-references/{name}` (`references:write`): `provider`,
-  `reference`, `purpose`, optional timezone-aware `rotated_at`.
-- `GET /v1/secret-references` (`references:read`), limit 1..100, after name.
-- `POST /v1/audit` (`audit:write`), required `Idempotency-Key`, body `action`
+- `PUT /v1/secret-references/{name}` (`security.http.reference-upsert`, `references:write`)
+  accepts `provider`, `reference`, `purpose` and optional timezone-aware `rotated_at`.
+- `GET /v1/secret-references` (`security.http.reference-list`, `references:read`), limit 1..100, after name.
+- `POST /v1/audit` (`security.http.audit-append`, `audit:write`), required `Idempotency-Key`, body `action`
   and `target` identifier labels only. Workspace and actor are server-bound.
   Exact retry returns the original event; changed action/target/actor is 409.
-- `GET /v1/audit` (`audit:read`), limit 1..100, after UUID, ordered by UUID.
+- `GET /v1/audit` (`security.http.audit-list`, `audit:read`), limit 1..100, after UUID, ordered by UUID.
   Pagination is bounded, not a snapshot of concurrently appended rows.
 
 Names/actions/targets match `[a-z][a-z0-9_.-]{0,63}`. Providers are `env`,
@@ -227,7 +226,8 @@ Deployed (owner go 2026-11-02): Railway project `platform-security`, service
 role; runtime role `security_runtime` is NOSUPERUSER NOBYPASSRLS with exactly the
 grants above. Connection strings live in Infisical `/platform-security`. JWT
 issuer is platform-identity, audience `security-api`. `/readyz` 200; unauthenticated
-API calls 401. No consumer is cut over yet.
+API calls 401. Consumer cutover began the following day with Posture Monitor.
+[Identity service-client cutover](https://github.com/bookchaowalit-backend/platform-identity/blob/main/docs/PLATFORM-SERVICES-CUTOVER.md#deployed-2026-11-03-service-clients-live-first-caller-security-api)
 
 ## Scrubber design — 2026-11-03
 

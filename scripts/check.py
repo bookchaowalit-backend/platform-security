@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Offline contract and repository-shape check for a Book Platform scaffold."""
+"""Offline contract and repository-shape check for the Security service."""
 
 from __future__ import annotations
 
 import json
 import re
 from pathlib import Path
+from typing import NoReturn
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUIRED = {
@@ -19,11 +20,38 @@ REQUIRED = {
     "depends_on",
     "current_implementation",
     "migration",
+    "migration_gates",
 }
 
 
-def fail(message: str) -> None:
+def fail(message: str) -> NoReturn:
     raise SystemExit(f"FAIL: {message}")
+
+
+def check_implementation(implementation: object) -> None:
+    if not isinstance(implementation, dict) or implementation.get("repository") != "platform-security":
+        fail("current_implementation.repository must be platform-security")
+    if implementation.get("source_status") != "implemented-in-this-repository":
+        fail("current_implementation.source_status must be implemented-in-this-repository")
+    paths = implementation.get("source_paths")
+    if not isinstance(paths, list) or not paths or not all(isinstance(path, str) and path for path in paths):
+        fail("current_implementation.source_paths must be a non-empty list of paths")
+    if implementation.get("source_path") != paths[0]:
+        fail("current_implementation.source_path must equal the first source_paths entry")
+    if len(paths) != len(set(paths)):
+        fail("current_implementation.source_paths must not contain duplicates")
+    root = ROOT.resolve() / "src" / "platform_security"
+    for value in paths:
+        path = Path(value)
+        error = f"current_implementation source {value!r} must resolve to a file in src/platform_security"
+        if path.is_absolute() or ".." in path.parts:
+            fail(error)
+        try:
+            resolved = (ROOT / path).resolve()
+        except (OSError, RuntimeError, ValueError):
+            fail(error)
+        if not resolved.is_relative_to(root) or not resolved.is_file():
+            fail(error)
 
 
 def main() -> int:
@@ -47,8 +75,8 @@ def main() -> int:
         fail(f"contract.json missing keys: {missing}")
     if contract["schema_version"] != "book-platform.contract.v1":
         fail("unsupported schema_version")
-    if contract["status"] != "scaffolded":
-        fail("scaffold status must remain scaffolded until activation evidence exists")
+    if contract["status"] != "active":
+        fail("status must be active")
     for key in ("platform_id", "repository", "api_version", "data_owner"):
         if not isinstance(contract[key], str) or not contract[key].strip():
             fail(f"{key} must be a non-empty string")
@@ -56,14 +84,12 @@ def main() -> int:
         fail("platform_id has an invalid slug")
     if not re.fullmatch(r"platform-[a-z0-9][a-z0-9-]{1,62}", contract["repository"]):
         fail("repository has an invalid slug")
-    for key in ("capabilities", "depends_on"):
+    for key in ("capabilities", "depends_on", "migration_gates"):
         if not isinstance(contract[key], list) or not all(
             isinstance(item, str) and item.strip() for item in contract[key]
         ):
             fail(f"{key} must be a list of non-empty strings")
-    implementation = contract["current_implementation"]
-    if not isinstance(implementation, dict) or implementation.get("repository") != "solo-empire":
-        fail("current_implementation.repository must be solo-empire")
+    check_implementation(contract["current_implementation"])
     migration = contract["migration"]
     if not isinstance(migration, dict):
         fail("migration must be an object")
@@ -75,9 +101,11 @@ def main() -> int:
     for heading in ("## Scope", "## Boundary", "## Local verification", "## Migration gate"):
         if heading not in readme:
             fail(f"README.md is missing {heading}")
-    if "__" in readme or "__" in contract_path.read_text(encoding="utf-8"):
+    if "Status: `active`" not in readme:
+        fail("README.md status must match the active contract")
+    if re.search(r"__[A-Z][A-Z0-9_]*__", readme + "\n" + contract_path.read_text(encoding="utf-8")):
         fail("scaffold placeholder remains")
-    print(f"OK: {contract['repository']} ({contract['platform_id']}) scaffold contract")
+    print(f"OK: {contract['repository']} ({contract['platform_id']}) active service contract")
     return 0
 
 

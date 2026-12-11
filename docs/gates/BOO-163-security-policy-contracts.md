@@ -40,13 +40,13 @@ Tests: `tests/test_security_contracts.py` (32 tests). `bash scripts/check.sh` ru
 them, and `.github/workflows/check.yml` runs that script in hosted CI on
 Python 3.11 and 3.12.
 
-## Inventory and mapping (from source)
+## Inventory and mapping at the October decision
 
 | Source (file:line) | Item | Mapped to |
 |---|---|---|
 | `contract.json:8` (`origin/main`) | capabilities `secret-reference`, `policy`, `audit`, `privacy` | secret-reference, permission, audit-event, privacy-class schemas |
 | `contract.json:8` | capability `waf-controls` | **out of scope**: the gate does not name it (gap G5) |
-| `contract.json:5` / `scripts/check.py:51-52` | `status: scaffolded` must stay | unchanged |
+| October runtime contract | `status: scaffolded` | Runtime activation was outside the policy decision |
 | API contract, Authentication classes | Public read / Bearer protected / Signed webhook | `authentication_classes` in the gate fixture, each mapped to a privacy class |
 | API contract, Bearer protected | scopes `finance:read`, `api:read`, `api:write`, `ai:generate` | matrix actions with `legacy_scopes` of the same name |
 | `solo-empire@99ddc05c:infra/scripts/utils/secret_resolver.py:225` | `EnvProvider` (`env`) | provider `env` |
@@ -141,8 +141,9 @@ This accepts the contracts themselves:
    is adopted. That includes the mapping of the legacy Bearer scopes and PR #1
    scopes to matrix actions.
 
-Nothing has been applied to any runtime, registry or production system, and
-the `contract.json` status stays `scaffolded`. There is no cutover.
+At the time of this decision, the runtime contract stayed `scaffolded`.
+The decision recorded policy acceptance only. The later deployment has its own
+record. [Security runtime and first deployment](../runtime.md)
 
 ### Still open (not covered by the accepted option)
 

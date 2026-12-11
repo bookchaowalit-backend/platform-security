@@ -139,9 +139,9 @@ class OwnerDecisionTests(unittest.TestCase):
                 self.assertIn("Accepted contract for BOO-163 (owner decision 2026-10-16)",
                               json.loads(text)["description"], path.name)
 
-    def test_scaffold_status_unchanged_by_decision(self):
-        contract = json.loads((ROOT / "contract.json").read_text(encoding="utf-8"))
-        self.assertEqual(contract["status"], "scaffolded")
+    def test_october_policy_decision_did_not_record_a_cutover(self):
+        decision = " ".join(self.DOC.read_text(encoding="utf-8").split())
+        self.assertIn("At the time of this decision, the runtime contract stayed `scaffolded`.", decision)
 
 
 class TenantTests(unittest.TestCase):

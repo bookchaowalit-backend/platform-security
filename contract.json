@@ -2,19 +2,86 @@
   "schema_version": "book-platform.contract.v1",
   "platform_id": "security",
   "repository": "platform-security",
-  "status": "scaffolded",
+  "status": "active",
   "api_version": "v1",
   "data_owner": "platform-security",
   "capabilities": ["secret-reference", "policy", "audit", "waf-controls", "privacy"],
-  "depends_on": ["observability"],
+  "depends_on": ["identity", "observability"],
   "current_implementation": {
-    "repository": "solo-empire",
-    "source_path": "infra/platform"
+    "repository": "platform-security",
+    "source_path": "src/platform_security/__main__.py",
+    "source_paths": [
+      "src/platform_security/__main__.py",
+      "src/platform_security/app.py",
+      "src/platform_security/store.py",
+      "src/platform_security/migrations.py",
+      "src/platform_security/gateway.py",
+      "src/platform_security/_edge.py"
+    ],
+    "source_status": "implemented-in-this-repository"
   },
   "migration": {
-    "compatibility_adapter": "required",
-    "shadow_parity": "pending",
-    "cutover": "pending",
-    "rollback": "required"
-  }
+    "compatibility_adapter": "Gateway assertion is in report mode. The Security API authorizes requests using the caller's Security audience token and scope.",
+    "shadow_parity": "Verify affected consumers before changing ingress or Gateway enforcement.",
+    "cutover": "The Railway Security API has served secret-reference and audit endpoints since 2026-11-02. Gateway assertion enforcement is a separate rollout.",
+    "rollback": "Restore the previous compatible Security API revision and verify readiness and synthetic tenant reads. Restore data only to a separate database."
+  },
+  "migration_gates": ["threat model", "least privilege", "audit evidence", "recovery drill"],
+  "surface_doc": "docs/runtime.md",
+  "interfaces": [
+    {
+      "id": "security.http.health",
+      "kind": "http",
+      "direction": "provides",
+      "name": "GET /healthz",
+      "status": "implemented",
+      "source": "src/platform_security/app.py",
+      "auth": "public"
+    },
+    {
+      "id": "security.http.ready",
+      "kind": "http",
+      "direction": "provides",
+      "name": "GET /readyz",
+      "status": "implemented",
+      "source": "src/platform_security/app.py",
+      "auth": "public"
+    },
+    {
+      "id": "security.http.reference-list",
+      "kind": "http",
+      "direction": "provides",
+      "name": "GET /v1/secret-references",
+      "status": "implemented",
+      "source": "src/platform_security/app.py",
+      "auth": "references:read"
+    },
+    {
+      "id": "security.http.reference-upsert",
+      "kind": "http",
+      "direction": "provides",
+      "name": "PUT /v1/secret-references/{name}",
+      "status": "implemented",
+      "source": "src/platform_security/app.py",
+      "auth": "references:write"
+    },
+    {
+      "id": "security.http.audit-list",
+      "kind": "http",
+      "direction": "provides",
+      "name": "GET /v1/audit",
+      "status": "implemented",
+      "source": "src/platform_security/app.py",
+      "auth": "audit:read"
+    },
+    {
+      "id": "security.http.audit-append",
+      "kind": "http",
+      "direction": "provides",
+      "name": "POST /v1/audit",
+      "status": "implemented",
+      "source": "src/platform_security/app.py",
+      "auth": "audit:write"
+    }
+  ]
 }
