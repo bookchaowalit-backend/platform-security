@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from fastapi import Depends, Header, Query
@@ -10,7 +11,7 @@ from starlette.middleware import Middleware
 
 from ._edge import EdgeGuard
 from ._sentry import CaptureErrors
-from .store import Conflict, InvalidInput, SecurityStore
+from .store import MAX_AUDIT_BATCH, Conflict, InvalidInput, SecurityStore
 
 # Scope dependencies built once at import (Ruff B008: no calls in argument defaults).
 REFERENCES_READ=Depends(require_scope('references:read'))
@@ -29,6 +30,10 @@ class Audit(BaseModel):
     model_config=ConfigDict(extra='forbid')
     action:str=Field(max_length=64)
     target:str=Field(max_length=64)
+class AuditBatch(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    # Items are validated one by one in the store, so one bad event is "rejected", never the whole batch.
+    events:list[Any]=Field(min_length=1,max_length=MAX_AUDIT_BATCH)
 def create_app(database,verifier):
     app=base_app('security',database,verifier,max_body_bytes=8192);store=SecurityStore(database)
     app.state.readiness_checks['security_schema_permissions']=store.ready
@@ -51,6 +56,8 @@ def create_app(database,verifier):
     def refs(limit:int=Query(100,ge=1,le=100),after:str=Query('',max_length=64),p=REFERENCES_READ):return store.list_references(p.workspace,limit,after)
     @app.post('/v1/audit')
     def append(body:Audit,key:str=Header(alias='Idempotency-Key',max_length=128),p=AUDIT_WRITE):return store.append(p.workspace,p.actor,key,body.action,body.target)
+    @app.post('/v1/audit/events')
+    def append_batch(body:AuditBatch,p=AUDIT_WRITE):return store.append_batch(p.workspace,p.actor,body.events)
     @app.get('/v1/audit')
     def audit(limit:int=Query(100,ge=1,le=100),after:UUID|None=None,p=AUDIT_READ):return store.list_audit(p.workspace,limit,after)
     return app
