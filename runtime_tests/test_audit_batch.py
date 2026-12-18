@@ -86,6 +86,33 @@ def test_batch_bounds(ready):
     assert c.post('/v1/audit/events', headers=h, json={'events': biggest}).json()['counts']['created'] == 30
 
 
+def test_overlapping_batches_in_opposite_order_do_not_deadlock(setup):  # noqa: F811
+    import threading
+
+    from platform_security.store import SecurityStore
+    temp, db, _verifier, _headers = setup
+    MigrationRunner(temp.admin_dsn, namespace='security').apply(MIGRATIONS)
+    temp.grant_schema('public')
+    store, workspace, actor = SecurityStore(db), uuid4(), uuid4()
+    batch = [ev(i) for i in range(40)]
+    errors, results = [], []
+
+    def send(events):
+        try:
+            results.append(store.append_batch(workspace, actor, events)['counts'])
+        except Exception as exc:  # noqa: BLE001
+            errors.append(exc)
+
+    threads = [threading.Thread(target=send, args=(b,)) for b in (batch, batch[::-1]) * 3]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errors and sum(r['created'] for r in results) == 40
+    reverse = store.append_batch(workspace, actor, batch[::-1])['results']
+    assert [r['index'] for r in reverse] == list(range(40))  # request order kept in the answer
+
+
 def test_store_rejects_a_non_uuid_actor_and_bad_batches(setup):  # noqa: F811
     from platform_security.store import InvalidInput, SecurityStore
     _temp, db, _verifier, _headers = setup
