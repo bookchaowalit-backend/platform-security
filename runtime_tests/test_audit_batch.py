@@ -93,24 +93,31 @@ def test_overlapping_batches_in_opposite_order_do_not_deadlock(setup):  # noqa: 
     temp, db, _verifier, _headers = setup
     MigrationRunner(temp.admin_dsn, namespace='security').apply(MIGRATIONS)
     temp.grant_schema('public')
-    store, workspace, actor = SecurityStore(db), uuid4(), uuid4()
-    batch = [ev(i) for i in range(40)]
-    errors, results = [], []
+    store, actor = SecurityStore(db), uuid4()
+    for round_ in range(5):  # several rounds, each started together, so the transactions overlap
+        workspace = uuid4()
+        batch = [ev(i) for i in range(40)]
+        errors, results = [], []
+        start = threading.Barrier(4)
 
-    def send(events):
-        try:
-            results.append(store.append_batch(workspace, actor, events)['counts'])
-        except Exception as exc:  # noqa: BLE001
-            errors.append(exc)
+        def send(events, workspace=workspace, start=start, errors=errors, results=results):
+            start.wait()
+            try:
+                results.append(store.append_batch(workspace, actor, events)['counts'])
+            except Exception as exc:  # noqa: BLE001
+                errors.append(exc)
 
-    threads = [threading.Thread(target=send, args=(b,)) for b in (batch, batch[::-1]) * 3]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-    assert not errors and sum(r['created'] for r in results) == 40
-    reverse = store.append_batch(workspace, actor, batch[::-1])['results']
-    assert [r['index'] for r in reverse] == list(range(40))  # request order kept in the answer
+        threads = [threading.Thread(target=send, args=(b,)) for b in (batch, batch[::-1]) * 2]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        assert not errors and sum(r['created'] for r in results) == 40, round_
+    # Mixed outcomes in reverse order: each answer belongs to its own request item.
+    mixed = [ev(100), ev(0, target='changed'), {'bad': 1}, ev(1), ev(101)][::-1]
+    out = store.append_batch(workspace, actor, mixed)['results']
+    assert [(r['index'], r['status']) for r in out] == [(0, 'created'), (1, 'duplicate'), (2, 'rejected'),
+                                                       (3, 'conflict'), (4, 'created')]
 
 
 def test_store_rejects_a_non_uuid_actor_and_bad_batches(setup):  # noqa: F811
