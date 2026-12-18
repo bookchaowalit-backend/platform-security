@@ -24,7 +24,8 @@ def ready(setup):  # noqa: F811
     MigrationRunner(temp.admin_dsn, namespace='security').apply(MIGRATIONS)
     temp.grant_schema('public')
     with psycopg.connect(temp.admin_dsn) as admin:
-        admin.execute(sql.SQL('REVOKE UPDATE,DELETE,TRUNCATE ON security_audit FROM {}').format(
+        # psycopg sql.Identifier composition, not SQLAlchemy and not string building.
+        admin.execute(sql.SQL('REVOKE UPDATE,DELETE,TRUNCATE ON security_audit FROM {}').format(  # nosemgrep
             sql.Identifier(temp.runtime_role)))
     with TestClient(create_app(db, verifier)) as c:
         assert c.get('/readyz').status_code == 200
@@ -97,7 +98,8 @@ def test_overlapping_batches_in_opposite_order_do_not_deadlock(setup):  # noqa: 
     for round_ in range(5):  # several rounds, each started together, so the transactions overlap
         workspace = uuid4()
         batch = [ev(i) for i in range(40)]
-        errors, results = [], []
+        errors: list[Exception] = []
+        results: list[dict] = []
         start = threading.Barrier(4)
 
         def send(events, workspace=workspace, start=start, errors=errors, results=results):
