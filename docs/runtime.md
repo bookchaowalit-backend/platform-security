@@ -110,6 +110,12 @@ storage against a database administrator.
 - `POST /v1/audit` (`security.http.audit-append`, `audit:write`), required `Idempotency-Key`, body `action`
   and `target` identifier labels only. Workspace and actor are server-bound.
   Exact retry returns the original event; changed action/target/actor is 409.
+- `POST /v1/audit/events` (`security.http.audit-append-batch`, `audit:write`): a producer's batch of 1..40
+  `{idempotency_key, action, target}` in one transaction (the 8 KiB body limit holds about 40), for service
+  clients that forward their own audit log (platform-backend-core `apikit.forward`). Same rule as `POST /v1/audit`
+  per event: workspace and actor from the token, the key is the event key. Answer 200
+  `{counts, results[{index, status}]}` with `created`, `duplicate` (same key, same content), `conflict` (same key,
+  other content; the first stays) or `rejected` (invalid); one bad event never refuses the batch. No schema change.
 - `GET /v1/audit` (`security.http.audit-list`, `audit:read`), limit 1..100, after UUID, ordered by UUID.
   Pagination is bounded, not a snapshot of concurrently appended rows.
 

@@ -82,6 +82,15 @@
       "status": "implemented",
       "source": "src/platform_security/app.py",
       "auth": "audit:write"
+    },
+    {
+      "id": "security.http.audit-append-batch",
+      "kind": "http",
+      "direction": "provides",
+      "name": "POST /v1/audit/events",
+      "status": "implemented",
+      "source": "src/platform_security/app.py",
+      "auth": "audit:write"
     }
   ]
 }

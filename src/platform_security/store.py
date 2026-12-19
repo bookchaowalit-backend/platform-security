@@ -8,6 +8,9 @@ from psycopg.rows import dict_row
 
 from .migrations import MIGRATIONS
 
+# At most 40 events per batch; the app's 8 KiB body limit applies on its own (about 26 events with 128-character
+# keys and 64-character labels, 40 with the 32-character keys apikit sends).
+MAX_AUDIT_BATCH=40
 
 class Conflict(Exception):pass
 class InvalidInput(ValueError):
@@ -52,6 +55,38 @@ class SecurityStore:
             row=c.execute('SELECT id,actor,action,target,created_at,fingerprint FROM security_audit WHERE event_key=%s',(key,)).fetchone()
             if row.pop('fingerprint')!=fingerprint:raise Conflict()
             return row
+    def append_batch(self,workspace,actor,events):
+        """Append 1..MAX_AUDIT_BATCH events in one transaction with the same idempotency rule as append().
+
+        Each event is judged on its own: created, duplicate (same key, same content), conflict (same key, other
+        content; the first stays) or rejected (invalid). One bad event never refuses the batch, so a producer's
+        forwarder can always move on. Workspace and actor still come from the verified token only. Rows are
+        written in key order, so two overlapping batches take their locks in the same order and cannot deadlock;
+        results keep the request order.
+        """
+        if not isinstance(actor,UUID):raise TypeError('Invalid actor')
+        if not isinstance(events,list) or not 1<=len(events)<=MAX_AUDIT_BATCH:raise InvalidInput('Invalid batch')
+        results={}
+        valid=[]
+        for index,event in enumerate(events):
+            try:
+                if not isinstance(event,dict) or set(event)!={'idempotency_key','action','target'}:raise InvalidInput('Invalid event')
+                key,action,target=event['idempotency_key'],identifier(event['action']),identifier(event['target'])
+                if not isinstance(key,str) or not re.fullmatch(r'[A-Za-z0-9_.:-]{1,128}',key):raise InvalidInput('Invalid event')
+                valid.append((key,index,action,target))
+            except InvalidInput:
+                results[index]={'index':index,'status':'rejected'}
+        with self.db.transaction(workspace) as conn, conn.cursor(row_factory=dict_row) as c:
+            for key,index,action,target in sorted(valid):
+                fingerprint=hashlib.sha256(json.dumps([str(actor),action,target],separators=(',',':')).encode()).hexdigest()
+                inserted=c.execute('INSERT INTO security_audit(workspace_id,id,actor,event_key,fingerprint,action,target) VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(workspace_id,event_key) DO NOTHING RETURNING id',(workspace,uuid4(),actor,key,fingerprint,action,target)).fetchone()
+                if inserted is not None:
+                    results[index]={'index':index,'status':'created'};continue
+                row=c.execute('SELECT fingerprint FROM security_audit WHERE event_key=%s',(key,)).fetchone()
+                results[index]={'index':index,'status':'duplicate' if row and row['fingerprint']==fingerprint else 'conflict'}
+        ordered=[results[i] for i in range(len(events))]
+        counts={k:sum(r['status']==k for r in ordered) for k in ('created','duplicate','conflict','rejected')}
+        return {'counts':counts,'results':ordered}
     def list_audit(self,workspace,limit=100,after=None):
         if not 1<=limit<=100:raise InvalidInput('Invalid limit')
         with self.db.transaction(workspace) as conn, conn.cursor(row_factory=dict_row) as c:
