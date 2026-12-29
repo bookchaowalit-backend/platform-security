@@ -1,0 +1,26 @@
+name: CI
+
+# Fail-closed offline gate: contract checks and unit tests on the standard library only, so a red
+# scripts/check.sh is a red run. check.yml keeps the full suite (matrix, PostgreSQL, scans, image).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: scripts/check.sh
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run contract checks and unit tests
+        run: bash scripts/check.sh

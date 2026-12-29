@@ -1,6 +1,6 @@
 # 15 — CI/CD pipeline
 
-workflow เดียว: `.github/workflows/check.yml` (`name: Check`) trigger `push` (ทุก branch), `pull_request`, `workflow_dispatch`; `permissions: contents: read`; `concurrency: check-${{ github.ref }}` cancel-in-progress สี่ job ไม่มี `needs` ระหว่างกัน (รันขนาน) และ **ไม่มี deploy job**
+มีสอง workflow: `.github/workflows/ci.yml` (`name: CI`) รัน `bash scripts/check.sh` อย่างเดียวเมื่อ `push` / `pull_request` เข้า `main` (`permissions: contents: read`) และ workflow หลักตามแผนภาพด้านล่าง `.github/workflows/check.yml` (`name: Check`) trigger `push` (ทุก branch), `pull_request`, `workflow_dispatch`; `permissions: contents: read`; `concurrency: check-${{ github.ref }}` cancel-in-progress สี่ job ไม่มี `needs` ระหว่างกัน (รันขนาน) และ **ไม่มี deploy job**
 
 ```mermaid
 flowchart TD
@@ -37,7 +37,7 @@ flowchart TD
 
 `format-check: false` ใน ทั้ง `contract` และ `python` (follow-up: ruff format); `typecheck-command: ""` ใน `contract`
 
-Sources: `.github/workflows/check.yml`, platform-ci-workflows@87dc5e1 `.github/workflows/ci-python.yml` (steps Checkout, Set up uv and Python, Install dependencies, Start PostgreSQL, Lint (Ruff), Typecheck, Test, Coverage gate, Drop CI database), platform-ci-workflows@87dc5e1 `.github/workflows/security.yml` (jobs gitleaks, semgrep, osv-scanner, trivy-fs), `scripts/check.sh`, `docs/runtime.md`, ops record: book-platforms-status (2026-11-03) (deploy recipe)
+Sources: `.github/workflows/check.yml`, `.github/workflows/ci.yml`, platform-ci-workflows@87dc5e1 `.github/workflows/ci-python.yml` (steps Checkout, Set up uv and Python, Install dependencies, Start PostgreSQL, Lint (Ruff), Typecheck, Test, Coverage gate, Drop CI database), platform-ci-workflows@87dc5e1 `.github/workflows/security.yml` (jobs gitleaks, semgrep, osv-scanner, trivy-fs), `scripts/check.sh`, `docs/runtime.md`, ops record: book-platforms-status (2026-11-03) (deploy recipe)
 
 หมายเหตุ: workflow `Shared runtime` (`shared-runtime.yml`, เห็นใน `gh run list` ถึง 2026-10-23) ถูกลบใน commit `52c1cae` และย้าย PostgreSQL tests เข้า job `python` (comment ใน `check.yml`)
 
