@@ -1,7 +1,8 @@
 name: CI
 
 # Fail-closed offline gate: contract checks and unit tests on the standard library only, so a red
-# scripts/check.sh is a red run. check.yml keeps the full suite (matrix, PostgreSQL, scans, image).
+# scripts/check.sh is a red run. On main this run also contains the full suite from check.yml
+# (matrix, PostgreSQL, scans, image): a failed or cancelled scan cannot sit beside a green CI run.
 on:
   push:
     branches: [main]
@@ -24,3 +25,8 @@ jobs:
 
       - name: Run contract checks and unit tests
         run: bash scripts/check.sh
+
+  full:
+    name: Full suite
+    if: github.event_name == 'push' # pull requests already run check.yml directly
+    uses: ./.github/workflows/check.yml

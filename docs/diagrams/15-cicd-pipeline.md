@@ -1,11 +1,14 @@
 # 15 — CI/CD pipeline
 
-มีสอง workflow: `.github/workflows/ci.yml` (`name: CI`) รัน `bash scripts/check.sh` อย่างเดียวเมื่อ `push` / `pull_request` เข้า `main` (`permissions: contents: read`) และ workflow หลักตามแผนภาพด้านล่าง `.github/workflows/check.yml` (`name: Check`) trigger `push` (ทุก branch), `pull_request`, `workflow_dispatch`; `permissions: contents: read`; `concurrency` ตาม `github.ref` แบบ cancel-in-progress ยกเว้น `main` ที่แยกกลุ่มตาม `github.run_id` (push ใหม่ไม่ยกเลิก run เดิม) สี่ job ไม่มี `needs` ระหว่างกัน (รันขนาน) และ **ไม่มี deploy job**
+มีสอง workflow: `.github/workflows/ci.yml` (`name: CI`) รัน `bash scripts/check.sh` เมื่อ `push` / `pull_request` เข้า `main` และเมื่อ push เข้า `main` จะเรียก `check.yml` ทั้งชุดใน run เดียวกัน (job `full`) เพื่อให้ `main` มีผลสรุปเดียว; workflow หลักตามแผนภาพด้านล่าง `.github/workflows/check.yml` (`name: Check`) trigger `push` (ทุก branch ยกเว้น `main`), `pull_request`, `workflow_dispatch`, `workflow_call` (จาก `ci.yml`); `permissions: contents: read`; `concurrency: check-${{ github.ref }}` cancel-in-progress สี่ job ไม่มี `needs` ระหว่างกัน (รันขนาน) และ **ไม่มี deploy job**
 
 ```mermaid
 flowchart TD
-  T1["push any branch"] --> W["workflow Check"]
+  T0["push main"] --> C["workflow CI: check.sh + job full"]
+  C -->|"workflow_call"| W
+  T1["push other branches"] --> W["workflow Check"]
   T2["pull_request"] --> W
+  T2 -->|"base main"| C2["workflow CI: check.sh only"]
   T3["workflow_dispatch"] --> W
   W --> J1["contract (matrix 3.11, 3.12) - ci-python.yml@87dc5e1 v1.1.1"]
   W --> J2["python - ci-python.yml@87dc5e1, postgres true, coverage 87"]

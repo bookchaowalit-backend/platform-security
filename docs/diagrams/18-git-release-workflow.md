@@ -1,6 +1,6 @@
 # 18 — Git and release workflow
 
-จาก `git log origin/main`: งานทำบน feature branch (เช่น `sentry`, `jwt-tail`, `build-hygiene`, `invalid-input`) → push (CI `Check` รันบน push และ pull_request) → merge เข้า `main` เป็น merge commit `Merge PR #N: …` หรือ `Merge <topic>` (merge ใน local clone แล้ว push) → `Check` รันบน `main` → deploy เป็นขั้นแยกด้วย Railway CLI ไม่มี tag / GitHub release
+จาก `git log origin/main`: งานทำบน feature branch (เช่น `sentry`, `jwt-tail`, `build-hygiene`, `invalid-input`) → push (CI `Check` รันบน push และ pull_request) → merge เข้า `main` เป็น merge commit `Merge PR #N: …` หรือ `Merge <topic>` (merge ใน local clone แล้ว push) → `CI` (เรียก `Check` ทั้งชุด) รันบน `main` → deploy เป็นขั้นแยกด้วย Railway CLI ไม่มี tag / GitHub release
 
 ```mermaid
 gitGraph
@@ -37,7 +37,7 @@ flowchart LR
   B --> C["PR opened: Check runs on pull_request"]
   C --> D{"Check green + review (Codex rounds noted in PR titles)"}
   D -->|"yes"| E["Local merge commit into main, push"]
-  E --> F["Check on main"]
+  E --> F["CI on main, includes Check"]
   F --> G["Owner go"]
   G --> H["git archive main + railway up --ci"]
   H --> I["Railway healthcheck /readyz"]
