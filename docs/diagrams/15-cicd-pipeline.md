@@ -1,6 +1,6 @@
 # 15 — CI/CD pipeline
 
-มีสอง workflow: `.github/workflows/ci.yml` (`name: CI`) รัน `bash scripts/check.sh` อย่างเดียวเมื่อ `push` / `pull_request` เข้า `main` (`permissions: contents: read`) และ workflow หลักตามแผนภาพด้านล่าง `.github/workflows/check.yml` (`name: Check`) trigger `push` (ทุก branch), `pull_request`, `workflow_dispatch`; `permissions: contents: read`; `concurrency: check-${{ github.ref }}` cancel-in-progress สี่ job ไม่มี `needs` ระหว่างกัน (รันขนาน) และ **ไม่มี deploy job**
+มีสอง workflow: `.github/workflows/ci.yml` (`name: CI`) รัน `bash scripts/check.sh` อย่างเดียวเมื่อ `push` / `pull_request` เข้า `main` (`permissions: contents: read`) และ workflow หลักตามแผนภาพด้านล่าง `.github/workflows/check.yml` (`name: Check`) trigger `push` (ทุก branch), `pull_request`, `workflow_dispatch`; `permissions: contents: read`; `concurrency` ตาม `github.ref` แบบ cancel-in-progress ยกเว้น `main` ที่แยกกลุ่มตาม `github.run_id` (push ใหม่ไม่ยกเลิก run เดิม) สี่ job ไม่มี `needs` ระหว่างกัน (รันขนาน) และ **ไม่มี deploy job**
 
 ```mermaid
 flowchart TD

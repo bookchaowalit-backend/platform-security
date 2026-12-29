@@ -8,8 +8,10 @@ on:
 permissions:
   contents: read
 
+# A newer push cancels the older run on a branch, never on main: each main commit finishes its own
+# scans, so a green ci.yml run cannot stand beside a Check run that was cancelled by a later push.
 concurrency:
-  group: check-${{ github.ref }}
+  group: check-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
