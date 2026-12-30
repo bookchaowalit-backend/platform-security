@@ -1,6 +1,6 @@
 # 18 — Git and release workflow
 
-จาก `git log origin/main`: งานทำบน feature branch (เช่น `sentry`, `jwt-tail`, `build-hygiene`, `invalid-input`) → push (CI `Check` รันบน push และ pull_request) → merge เข้า `main` เป็น merge commit `Merge PR #N: …` หรือ `Merge <topic>` (merge ใน local clone แล้ว push) → `CI` (เรียก `Check` ทั้งชุด) รันบน `main` → deploy เป็นขั้นแยกด้วย Railway CLI ไม่มี tag / GitHub release
+จาก `git log origin/main`: งานทำบน feature branch (เช่น `sentry`, `jwt-tail`, `build-hygiene`, `invalid-input`) → push (`CI` รันบน push และ pull_request) → merge เข้า `main` เป็น merge commit `Merge PR #N: …` หรือ `Merge <topic>` (merge ใน local clone แล้ว push) → `CI` รันบน `main` → deploy เป็นขั้นแยกด้วย Railway CLI ไม่มี tag / GitHub release
 
 ```mermaid
 gitGraph
@@ -34,17 +34,17 @@ gitGraph
 ```mermaid
 flowchart LR
   A["Feature branch"] --> B["push: Check runs"]
-  B --> C["PR opened: Check runs on pull_request"]
-  C --> D{"Check green + review (Codex rounds noted in PR titles)"}
+  B --> C["PR opened: CI runs on pull_request"]
+  C --> D{"CI green + review (Codex rounds noted in PR titles)"}
   D -->|"yes"| E["Local merge commit into main, push"]
-  E --> F["CI on main, includes Check"]
+  E --> F["CI on main"]
   F --> G["Owner go"]
   G --> H["git archive main + railway up --ci"]
   H --> I["Railway healthcheck /readyz"]
   I --> J["Uptime worker hourly /readyz"]
 ```
 
-Sources: `git log --merges origin/main`, `gh pr list --state merged`, `gh run list` (branches `sentry`, `jwt-tail`, …), `.github/workflows/check.yml`, `docs/runtime.md` ("Deployed (owner go 2026-11-02)"), `.railway/railway.ts`, ops record: book-platforms-status (2026-11-03) (deploy recipe)
+Sources: `git log --merges origin/main`, `gh pr list --state merged`, `gh run list` (branches `sentry`, `jwt-tail`, …), `.github/workflows/ci.yml`, `docs/runtime.md` ("Deployed (owner go 2026-11-02)"), `.railway/railway.ts`, ops record: book-platforms-status (2026-11-03) (deploy recipe)
 
 ## Open questions
 

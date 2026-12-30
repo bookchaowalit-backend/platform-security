@@ -1,14 +1,11 @@
 # 15 — CI/CD pipeline
 
-มีสอง workflow: `.github/workflows/ci.yml` (`name: CI`) รัน `bash scripts/check.sh` เมื่อ `push` / `pull_request` เข้า `main` และเมื่อ push เข้า `main` จะเรียก `check.yml` ทั้งชุดใน run เดียวกัน (job `full`) เพื่อให้ `main` มีผลสรุปเดียว; workflow หลักตามแผนภาพด้านล่าง `.github/workflows/check.yml` (`name: Check`) trigger `push` (ทุก branch ยกเว้น `main`), `pull_request`, `workflow_dispatch`, `workflow_call` (จาก `ci.yml`); `permissions: contents: read`; `concurrency: check-${{ github.ref }}` cancel-in-progress สี่ job ไม่มี `needs` ระหว่างกัน (รันขนาน) และ **ไม่มี deploy job**
+workflow เดียว: `.github/workflows/ci.yml` (`name: CI`) trigger `push` (ทุก branch), `pull_request`, `workflow_dispatch`; `permissions: contents: read`; `concurrency: ci-${{ github.ref }}` cancel-in-progress สี่ job ไม่มี `needs` ระหว่างกัน (รันขนาน) และ **ไม่มี deploy job**
 
 ```mermaid
 flowchart TD
-  T0["push main"] --> C["workflow CI: check.sh + job full"]
-  C -->|"workflow_call"| W
-  T1["push other branches"] --> W["workflow Check"]
+  T1["push any branch"] --> W["workflow CI"]
   T2["pull_request"] --> W
-  T2 -->|"base main"| C2["workflow CI: check.sh only"]
   T3["workflow_dispatch"] --> W
   W --> J1["contract (matrix 3.11, 3.12) - ci-python.yml@87dc5e1 v1.1.1"]
   W --> J2["python - ci-python.yml@87dc5e1, postgres true, coverage 87"]
@@ -40,9 +37,9 @@ flowchart TD
 
 `format-check: false` ใน ทั้ง `contract` และ `python` (follow-up: ruff format); `typecheck-command: ""` ใน `contract`
 
-Sources: `.github/workflows/check.yml`, `.github/workflows/ci.yml`, platform-ci-workflows@87dc5e1 `.github/workflows/ci-python.yml` (steps Checkout, Set up uv and Python, Install dependencies, Start PostgreSQL, Lint (Ruff), Typecheck, Test, Coverage gate, Drop CI database), platform-ci-workflows@87dc5e1 `.github/workflows/security.yml` (jobs gitleaks, semgrep, osv-scanner, trivy-fs), `scripts/check.sh`, `docs/runtime.md`, ops record: book-platforms-status (2026-11-03) (deploy recipe)
+Sources: `.github/workflows/ci.yml`, platform-ci-workflows@87dc5e1 `.github/workflows/ci-python.yml` (steps Checkout, Set up uv and Python, Install dependencies, Start PostgreSQL, Lint (Ruff), Typecheck, Test, Coverage gate, Drop CI database), platform-ci-workflows@87dc5e1 `.github/workflows/security.yml` (jobs gitleaks, semgrep, osv-scanner, trivy-fs), `scripts/check.sh`, `docs/runtime.md`, ops record: book-platforms-status (2026-11-03) (deploy recipe)
 
-หมายเหตุ: workflow `Shared runtime` (`shared-runtime.yml`, เห็นใน `gh run list` ถึง 2026-10-23) ถูกลบใน commit `52c1cae` และย้าย PostgreSQL tests เข้า job `python` (comment ใน `check.yml`)
+หมายเหตุ: workflow `Shared runtime` (`shared-runtime.yml`, เห็นใน `gh run list` ถึง 2026-10-23) ถูกลบใน commit `52c1cae` และย้าย PostgreSQL tests เข้า job `python` (comment ใน `ci.yml`)
 
 ## Open questions
 

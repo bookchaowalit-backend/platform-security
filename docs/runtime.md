@@ -29,7 +29,7 @@ needed. The `Dockerfile` is two stages:
    separate one-off with the DDL-role `DATABASE_URL` (same image, command override).
 
 `.dockerignore` keeps `.git`, `.venv`, tests, build output and `.env*` out of the
-build context. CI job `image` in `check.yml` runs `docker build` on every push and
+build context. CI job `image` in `ci.yml` runs `docker build` on every push and
 pull request, then checks that the image imports the service and runs as a
 non-root user. It never pushes or deploys. `tests/test_build_hygiene.py` (part of
 `scripts/check.sh`) fails if the Dockerfile copies a git-ignored path, stops being
@@ -173,7 +173,7 @@ Ported from `platform-developer` `8047108`, adapted to this repository's `uv.loc
    failed on a fresh clone. It is now the two-stage `uv sync --frozen` build under
    "Container image", with a `.dockerignore`, and CI job `image` builds it
    without pushing.
-2. `check.yml` already pinned every `uses:` (all three jobs call the shared
+2. `ci.yml` already pinned every `uses:` (all three jobs call the shared
    workflows at `87dc5e1...` = v1.1.1); the new `image` job pins
    `actions/checkout` to `11d5960a...` (v4), and the test now guards all of them.
 

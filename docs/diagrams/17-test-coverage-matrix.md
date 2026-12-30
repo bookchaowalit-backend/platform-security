@@ -40,12 +40,12 @@ flowchart LR
   subgraph L4["E2E deployed"]
     E1["none in repo"]
   end
-  L1 --> CI["check.yml python job, coverage gate 87"]
+  L1 --> CI["ci.yml python job, coverage gate 87"]
   L2 --> CI
   L3 --> CI
-  L1 --> CS["check.yml contract job, check.sh"]
+  L1 --> CS["ci.yml contract job, check.sh"]
 ```
 
-Coverage: gate 87 % (`check.yml`), measured 87.06 % on 2026-10-24 (comment), 88 % on 2026-11-02 (`docs/runtime.md`)
+Coverage: gate 87 % (`ci.yml`), measured 87.06 % on 2026-10-24 (comment), 88 % on 2026-11-02 (`docs/runtime.md`)
 
-Sources: `tests/*.py`, `runtime_tests/*.py`, `scripts/check.sh`, `pyproject.toml` (`testpaths`), `.github/workflows/check.yml`, `docs/runtime.md`, ops record: book-platforms-status (2026-11-03)
+Sources: `tests/*.py`, `runtime_tests/*.py`, `scripts/check.sh`, `pyproject.toml` (`testpaths`), `.github/workflows/ci.yml`, `docs/runtime.md`, ops record: book-platforms-status (2026-11-03)
