@@ -37,7 +37,7 @@ system's contract. These are the rules this gate carries forward from it:
 
 Gate mapping fixture: `fixtures/gates/security-policy-contracts.json`.
 Tests: `tests/test_security_contracts.py` (32 tests). `bash scripts/check.sh` runs
-them, and `.github/workflows/check.yml` runs that script in hosted CI on
+them, and `.github/workflows/ci.yml` runs that script in hosted CI on
 Python 3.11 and 3.12.
 
 ## Inventory and mapping at the October decision
