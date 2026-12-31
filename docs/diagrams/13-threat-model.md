@@ -55,7 +55,7 @@ flowchart LR
 | Sentry egress | **I**nformation disclosure | no messages, breadcrumbs, locals, body, headers, user, trace propagation (`_sentry.py`) | ops record: no "active client + transport" guard in `CaptureErrors` (other 7 have it) |
 | Supply chain | **T**ampering | core pinned by commit in `uv.lock`, actions SHA-pinned, uv image by digest; CI gitleaks / semgrep / osv-scanner / trivy-fs | — |
 
-Sources: `src/platform_security/app.py`, `store.py`, `migrations.py`, `__main__.py`, `_sentry.py`, platform-backend-core@21d5f44 `auth.py`, `http.py`, `db.py`, `Dockerfile`, `.github/workflows/check.yml`, platform-ci-workflows@87dc5e1 `.github/workflows/security.yml`, `docs/runtime.md`, `docs/gates/BOO-163-security-policy-contracts.md`, ops record: book-platforms-status (2026-11-03)
+Sources: `src/platform_security/app.py`, `store.py`, `migrations.py`, `__main__.py`, `_sentry.py`, platform-backend-core@21d5f44 `auth.py`, `http.py`, `db.py`, `Dockerfile`, `.github/workflows/ci.yml`, platform-ci-workflows@87dc5e1 `.github/workflows/security.yml`, `docs/runtime.md`, `docs/gates/BOO-163-security-policy-contracts.md`, ops record: book-platforms-status (2026-11-03)
 
 ## Open questions
 

@@ -79,7 +79,7 @@ Gateway route `platform-security` → `https://security-api-production-f817.up.r
 | Server / client | uvicorn, httpx | `pyproject.toml` |
 | Observability | sentry-sdk ≥ 2.72 | `_sentry.py` |
 | Tooling | ruff 0.17.1, mypy 2.4.0 (src + scripts + tests), pytest-cov 7.1.0 | `pyproject.toml` |
-| CI | platform-ci-workflows `ci-python.yml` / `security.yml` @ `87dc5e1c` (v1.1.1) | `.github/workflows/check.yml` |
+| CI | platform-ci-workflows `ci-python.yml` / `security.yml` @ `87dc5e1c` (v1.1.1) | `.github/workflows/ci.yml` |
 
 **ความผูกพันกับ `platform-backend-core`**: security ใช้ core เป็น runtime dependency หลัก (HTTP boundary, auth, DB, migrations) การเปลี่ยน behaviour ของ core (เช่น pool check ก่อนใช้ เพราะ Neon suspend 5 นาที) มาถึง service นี้เมื่อ repin เท่านั้น; ปัจจุบันยัง pin `21d5f44` ขณะที่ core main มี `ServiceTokenSource` (`dc1fa7d`) แล้ว (ops record) ซึ่ง security ไม่ต้องใช้เพราะไม่เรียก service อื่น
 
@@ -120,7 +120,7 @@ flowchart TB
   GW["gateway.bookchaowalit.com (Cloudflare + Railway gateway)"] --> SVC
   SVC --> DB[("Neon platform-security")]
   INF["Infisical /platform-security"] -.->|"copied to Railway vars"| SVC
-  GH["GitHub Actions check.yml"] -.->|"CI + image build only, never deploys"| RW
+  GH["GitHub Actions ci.yml"] -.->|"CI + image build only, never deploys"| RW
 ```
 
 - ตัวแปร (ชื่อเท่านั้น): `DATABASE_URL`, `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_JWKS_URL` หรือ `JWT_PUBLIC_KEY` (อย่างใดอย่างหนึ่ง), `PORT`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE`, `RAILWAY_GIT_COMMIT_SHA`, `RAILWAY_SERVICE_NAME`
@@ -145,9 +145,9 @@ flowchart TB
 | Build hygiene | ทุก action SHA-pinned, lock ชี้ core commit ที่ review แล้ว, Dockerfile multi-stage + non-root, deps มาจาก lock เท่านั้น, CI build image แต่ไม่ push | `tests/test_build_hygiene.py` |
 | Runtime tests (Postgres จริง) | RLS, append-only, idempotency, readiness privileges, migration checksum, pool reuse, error mapping (422 เฉพาะ domain input) | `runtime_tests/*.py`, job `python` |
 | Sentry no-free-text (real client) | ไม่มี exception text ออกจาก process | `runtime_tests/test_sentry.py` |
-| Coverage gate | ≥ 87% (ratchet จาก 87.06% วันที่ 2026-10-24) | `check.yml` `coverage-threshold: "87"` |
+| Coverage gate | ≥ 87% (ratchet จาก 87.06% วันที่ 2026-10-24) | `ci.yml` `coverage-threshold: "87"` |
 | Lint / type | ruff, mypy (src, scripts, tests, runtime_tests) | `pyproject.toml` |
-| Image smoke | import `platform_backend_core` + app และ uid ≠ 0 | job `image` ใน `check.yml` |
+| Image smoke | import `platform_backend_core` + app และ uid ≠ 0 | job `image` ใน `ci.yml` |
 | Security baseline | shared `security.yml` | job `security` |
 | Deploy gate | Railway healthcheck `/readyz` (schema/grant/RLS/trigger) | `.railway/railway.ts` |
 
@@ -186,7 +186,7 @@ flowchart TB
 
 อ่านที่ `origin/main` `29dbb06037ffd3aa2a21cc5d37bc5948e7f1245a` (2026-11-04):
 
-- `pyproject.toml`, `Dockerfile`, `.railway/railway.ts`, `.github/workflows/check.yml`, `contract.json`, `DOCPACK/docpack.yaml`
+- `pyproject.toml`, `Dockerfile`, `.railway/railway.ts`, `.github/workflows/ci.yml`, `contract.json`, `DOCPACK/docpack.yaml`
 - `src/platform_security/__main__.py`, `app.py`, `store.py`, `migrations.py`, `_sentry.py`
 - `tests/test_build_hygiene.py`, `test_check.py`, `test_contract_files.py`, `test_security_contracts.py`, `runtime_tests/test_http.py`, `test_runtime.py`, `test_sentry.py`, `test_error_mapping.py`, `test_pool_reuse.py`
 - `docs/runtime.md`, `docs/gates/BOO-163-security-policy-contracts.md`, `docs/diagrams/` (README, 05, 06, 07, 16, 08-adr/*)
